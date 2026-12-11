@@ -1,0 +1,7 @@
+# What the VIper marketplace needs to know about this mod. The version is the one in Cargo.toml.
+id = "fight-club"
+dll = "viper_fight_club.dll"
+name = "Underground Fight Club"
+description = "The story's underground fight club, open in free roam: a map blip on the La Perle warehouse by Felisa Field, a menu (its key is set in the launcher's Key Bindings) to go there, pick an opponent (Rookie, Brawler, Bruiser, Champion: more health, bigger purse and odds) and bet $0 to $5,000 of your cash. Fights are real bare-knuckle melee against an AI fighter (the game's own combat AI, empty hands) inside a ring of spectators: knock them down to win the purse plus your bet times the odds, drop below a fifth of your health and you lose the bet. Pulling a weapon or leaving the ring is a forfeit. No police while you are at the club. Wins, losses, streaks and earnings are saved."
+license = "GPL-3.0-or-later"
+abi = 2

@@ -1,0 +1,32 @@
+[package]
+# Rename: the package name is also the mod's folder (mods\<name>\) and its log name.
+name = "viper-fight-club"
+description = "Underground Fight Club: bare-knuckle fights for money in free roam."
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[lib]
+# Rename: the DLL is <name>.dll; viper-mod.toml's `dll` must match.
+name = "viper_fight_club"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The VIper framework, pinned by commit. To move to a newer VIper, change both revs and run
+# `cargo update -p viper`.
+viper = { git = "https://github.com/viper-community/viper", rev = "8711262fd0f5dbda36cbc002e8b427cdc264e93d" }
+viper-rt = { git = "https://github.com/viper-community/viper", rev = "8711262fd0f5dbda36cbc002e8b427cdc264e93d" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true
