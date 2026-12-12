@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.1
+
+- Knockouts now count as wins: when you knock your opponent down, the fight ends right there
+  with the KNOCKOUT banner and you pocket the purse plus your bet times the odds. The game knocks a
+  fighter down at a third of their health and they give up; 0.1.0 waited for 15%, so a fighter
+  you'd floored never registered unless you kept hitting them on the ground.
+- A knocked-out opponent stays down instead of being finished off.
+
 ## v0.1.0
 
 - The story's underground fight club, open in free roam: a "Fight Club" map blip on the La Perle

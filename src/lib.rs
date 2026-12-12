@@ -5,8 +5,9 @@
 //! opponent and a bet, and fight: a real bare-knuckle melee fight against an AI fighter (the
 //! game's own combat task with empty hands) inside a ring of spectators.
 //!
-//! * Win: the opponent's health drops to the knockout line. You get the tier's purse plus your
-//!   bet back times the odds.
+//! * Win: the opponent is knocked out: down to a third of their health, where the game itself
+//!   knocks them down (or downed, dying, dead). You get the tier's purse plus your bet back times
+//!   the odds, and the opponent stays down knocked out.
 //! * Lose: your health drops below a fifth (or you go down). The bet is gone; you are patched up.
 //! * Forfeit: drawing a weapon, leaving the ring, or the menu's Forfeit row.
 //!
@@ -128,8 +129,16 @@ const TIERS: [Tier; 4] = [
 
 const BETS: [u32; 7] = [0, 100, 250, 500, 1_000, 2_500, 5_000];
 
-/// The opponent is down at this share of their max health.
-const KO_SHARE: f32 = 0.15;
+/// The opponent is knocked out at this share of their max health. The game itself knocks a melee
+/// opponent down at a third of their health: their death state turns to its third injury level
+/// ([`BEATEN`]), they fall (ragdoll) and then give up and flee, and a further punch or two kills
+/// them. Measured in game (Rookie 150 hp: down at 50; Champion 400 hp: injury levels at the same
+/// shares). Version 0.1.0 waited for 15%, which a knocked-down opponent never reaches unless the
+/// player keeps hitting them on the floor.
+const KO_SHARE: f32 = 1.0 / 3.0;
+/// The game's injury levels of a ped that is still up (`GET_PED_DEATH_STATE` 1-3; 4 is downed,
+/// 5 dying, 6 dead): 1 below ~85% health, 2 below half, 3 below a third.
+const BEATEN: u8 = 3;
 /// The player loses below this share of their max health.
 const PLAYER_LOSE_SHARE: f32 = 0.2;
 
@@ -278,6 +287,22 @@ fn ped_of<'g>(g: &'g Game<'g>, h: ScriptHandle) -> Option<Ped<'g>> {
 fn is_down(p: &Ped<'_>) -> bool {
     !p.is_alive()
         || p.death_state().map(|d| d.is_dead() || d == DeathState::Downed).unwrap_or(true)
+}
+
+/// Whether the opponent is beaten: gone, downed, dying or dead, at the game's own knockdown
+/// injury level, or at or under the knockout line (`ko_hp`).
+fn knocked_out(p: &Ped<'_>, hp: i32, ko_hp: f32) -> bool {
+    let beaten = match p.death_state() {
+        Ok(DeathState::Alive) => false,
+        Ok(DeathState::Other(level)) => level >= BEATEN,
+        _ => true,
+    };
+    !p.is_alive() || beaten || hp as f32 <= ko_hp
+}
+
+/// Health, death state and whether it still exists, for the log.
+fn diag(p: &Ped<'_>) -> String {
+    format!("hp {:?} death {:?} exists {}", p.health(), p.death_state(), p.is_alive())
 }
 
 fn delete_ped(g: &Game<'_>, h: ScriptHandle) {
@@ -525,15 +550,30 @@ fn finish(g: &Game<'_>, st: &mut State, outcome: Outcome, why: &str) {
     }
     f.outcome = Some(outcome);
     f.phase_ms = now;
+    viper::log!(
+        "fight-club: finish {:?} ({}) player [{}] opponent [{}]",
+        outcome,
+        why,
+        g.player().map(|p| diag(&p)).unwrap_or_default(),
+        f.opponent.and_then(|h| ped_of(g, h)).map(|p| diag(&p)).unwrap_or_else(|| String::from("gone"))
+    );
     let tier = TIERS[f.tier];
     let bet = f.bet;
     let name = f.opponent_name;
     let secs = (now.saturating_sub(f.started_ms)) / 1000;
     // Stop the opponent.
     if let Some(p) = f.opponent.and_then(|h| ped_of(g, h)) {
-        let _ = p.clear_tasks();
-        if outcome != Outcome::Won && !is_down(&p) {
-            let _ = p.stand_still(Some(AFTERMATH_MS as u32));
+        if outcome == Outcome::Won {
+            // Knocked out, not killed: the game's own knockdown plays on, and nothing (a last
+            // punch on the floor, the game finishing off a beaten ped) can kill them now.
+            for kind in DamageType::all() {
+                let _ = p.set_proof(kind, true);
+            }
+        } else {
+            let _ = p.clear_tasks();
+            if !is_down(&p) {
+                let _ = p.stand_still(Some(AFTERMATH_MS as u32));
+            }
         }
     }
     let me = g.player().ok();
@@ -731,7 +771,7 @@ fn tick(g: &Game<'_>, st: &mut State) -> Result<()> {
                     f.opp_low = opp_hp;
                 }
             }
-            if is_down(&opp) || (opp_hp as f32) <= tier.health as f32 * KO_SHARE {
+            if knocked_out(&opp, opp_hp, tier.health as f32 * KO_SHARE) {
                 finish(g, st, Outcome::Won, "");
                 return Ok(());
             }
