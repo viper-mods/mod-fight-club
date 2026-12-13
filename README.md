@@ -31,3 +31,7 @@ The DLL is `target/x86_64-pc-windows-msvc/release/viper_fight_club.dll`.
 ## License
 
 GPL-3.0-or-later.
+
+## Credits
+
+- **BillZer** (`@_billzer`, [Discord](https://discord.com/users/442059664247750696)) — original Underground Fight Club request
